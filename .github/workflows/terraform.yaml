@@ -1,0 +1,46 @@
+name: Terraform
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'terraform/**'
+      - '.github/workflows/terraform.yaml'
+
+env:
+  AWS_REGION: us-east-1
+  TERRAFORM_DIR: terraform/live/prod/ecs-service/demo-app
+
+
+jobs:
+  terragrunt:
+    name: "Terragrunt Plan/Apply"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.TERRAFORM_DIR }}
+    steps:
+      - name: "Checkout"
+        uses: actions/checkout@v4
+
+      - name: Install Terragrunt and OpenTofu
+        uses: gruntwork-io/terragrunt-action@v3
+        with:
+          tg_version: '0.82.2'
+          tofu_version: '1.10.1'
+
+      - name: "Configure AWS"
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Run terragrunt 
+        env:
+         # Pass current Git commit SHA as Docker image tag, consistent with application pipeline
+          TF_VAR_image_tag: ${{ github.sha }}
+        run: |
+          terragrunt plan
+          terragrunt run --all --non-interactive apply
+
